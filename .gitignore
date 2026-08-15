@@ -1,0 +1,31 @@
+# Build output
+bin/
+obj/
+artifacts/
+TestResults/
+*.user
+*.suo
+*.pdb
+
+# Portable user data
+audio/*
+!audio/.gitkeep
+config/
+logs/
+
+# Local tools and packages
+.vs/
+.idea/
+.vscode/
+packages/
+*.nupkg
+*.exe
+*.dll
+*.msi
+*.zip
+*.7z
+
+# OS files
+Thumbs.db
+Desktop.ini
+.DS_Store

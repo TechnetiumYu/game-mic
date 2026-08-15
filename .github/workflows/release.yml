@@ -1,0 +1,45 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+          cache: true
+          cache-dependency-path: '**/*.csproj'
+      - name: Restore, build and test
+        run: |
+          dotnet restore GameMic.sln
+          dotnet build GameMic.sln -c Release --no-restore
+          dotnet test GameMic.sln -c Release --no-build
+      - name: Create portable package and checksum
+        shell: pwsh
+        run: |
+          $version = '${{ github.ref_name }}'
+          $stage = Join-Path $PWD 'artifacts/GameMic'
+          $app = Join-Path $stage 'app'
+          $audio = Join-Path $stage 'audio'
+          New-Item -ItemType Directory -Force -Path $app, $audio | Out-Null
+          dotnet publish src/GameMic/GameMic.csproj -c Release -r win-x64 --self-contained true --no-restore -o $app
+          $zip = Join-Path $PWD "artifacts/GameMic-$version-win-x64.zip"
+          Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -CompressionLevel Optimal
+          $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant()
+          Set-Content -LiteralPath "$zip.sha256.txt" -Value "$hash  $(Split-Path -Leaf $zip)" -Encoding ascii
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $version = '${{ github.ref_name }}'
+          gh release create $version "artifacts/GameMic-$version-win-x64.zip" "artifacts/GameMic-$version-win-x64.zip.sha256.txt" --title "游戏麦 $version" --generate-notes --verify-tag

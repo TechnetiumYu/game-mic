@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">游戏麦 Logo</title>
+  <desc id="desc">融合游戏手柄、麦克风和播放符号的简洁应用图标</desc>
+
+  <rect x="32" y="32" width="960" height="960" rx="224" fill="#634EF4"/>
+
+  <path fill="#FFFFFF" d="
+    M300 438
+    C248 438 216 474 198 532
+    L132 748
+    C107 831 160 888 223 870
+    C253 862 273 840 294 814
+    L379 709
+    C414 666 456 648 512 648
+    C568 648 610 666 645 709
+    L730 814
+    C751 840 771 862 801 870
+    C864 888 917 831 892 748
+    L826 532
+    C808 474 776 438 724 438
+    Z"/>
+
+  <rect x="382" y="128" width="260" height="500" rx="130" fill="#FFFFFF"/>
+  <path d="M468 247L468 433L594 340Z" fill="#52C7FF"/>
+  <path fill="#634EF4" d="M266 548H312V502H358V548H404V594H358V640H312V594H266Z"/>
+  <circle cx="738" cy="571" r="43" fill="#634EF4"/>
+</svg>
