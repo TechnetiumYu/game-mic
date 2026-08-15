@@ -34,6 +34,24 @@ jobs:
           dotnet publish src/GameMic/GameMic.csproj -c Release -r win-x64 --self-contained true --no-restore -o $app
           $zip = Join-Path $PWD "artifacts/GameMic-$version-win-x64.zip"
           Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -CompressionLevel Optimal
+          Add-Type -AssemblyName System.IO.Compression
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [System.IO.Compression.ZipFile]::Open($zip, [System.IO.Compression.ZipArchiveMode]::Update)
+          try {
+            if (-not ($archive.Entries | Where-Object FullName -eq 'audio/')) {
+              $null = $archive.CreateEntry('audio/')
+            }
+          } finally {
+            $archive.Dispose()
+          }
+          $verificationArchive = [System.IO.Compression.ZipFile]::OpenRead($zip)
+          try {
+            if (-not ($verificationArchive.Entries | Where-Object FullName -eq 'audio/')) {
+              throw 'The portable ZIP is missing the empty audio directory.'
+            }
+          } finally {
+            $verificationArchive.Dispose()
+          }
           $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant()
           Set-Content -LiteralPath "$zip.sha256.txt" -Value "$hash  $(Split-Path -Leaf $zip)" -Encoding ascii
       - name: Publish GitHub Release
@@ -42,4 +60,10 @@ jobs:
         shell: pwsh
         run: |
           $version = '${{ github.ref_name }}'
-          gh release create $version "artifacts/GameMic-$version-win-x64.zip" "artifacts/GameMic-$version-win-x64.zip.sha256.txt" --title "游戏麦 $version" --generate-notes --verify-tag
+          gh release view $version *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $version "artifacts/GameMic-$version-win-x64.zip" "artifacts/GameMic-$version-win-x64.zip.sha256.txt" --clobber
+            gh release edit $version --title "游戏麦 $version" --verify-tag
+          } else {
+            gh release create $version "artifacts/GameMic-$version-win-x64.zip" "artifacts/GameMic-$version-win-x64.zip.sha256.txt" --title "游戏麦 $version" --generate-notes --verify-tag
+          }
