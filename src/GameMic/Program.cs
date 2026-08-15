@@ -15,7 +15,8 @@ internal static class Program
         AppPaths paths;
         try
         {
-            paths = AppPaths.Resolve(args, AppContext.BaseDirectory);
+            var executableDirectory = Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory;
+            paths = AppPaths.Resolve(args, executableDirectory);
             paths.EnsureDirectories();
         }
         catch (Exception exception)
