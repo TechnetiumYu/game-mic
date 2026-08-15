@@ -1,7 +1,5 @@
 # 游戏麦
 
-![游戏麦 Logo](assets/brand/game-mic-logo.png)
-
 一个面向 Windows 10/11 的简洁声音面板。它把本地音频同时送到你的耳机和 VoiceMeeter Banana，让游戏队友直接收到数字音频，避免扬声器到麦克风的二次录音。
 
 [English summary](README.en.md)
