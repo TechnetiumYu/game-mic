@@ -23,6 +23,6 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-      - run: dotnet restore GameMic.sln
-      - run: dotnet build GameMic.sln -c Release --no-restore
+      - run: dotnet restore Audio2Mic.sln
+      - run: dotnet build Audio2Mic.sln -c Release --no-restore
       - uses: github/codeql-action/analyze@v3

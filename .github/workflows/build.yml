@@ -20,19 +20,19 @@ jobs:
           cache: true
           cache-dependency-path: '**/*.csproj'
       - name: Restore
-        run: dotnet restore GameMic.sln
+        run: dotnet restore Audio2Mic.sln
       - name: Build
-        run: dotnet build GameMic.sln -c Release --no-restore
+        run: dotnet build Audio2Mic.sln -c Release --no-restore
       - name: Test
-        run: dotnet test GameMic.sln -c Release --no-build
+        run: dotnet test Audio2Mic.sln -c Release --no-build
       - name: Publish portable single-file app
         shell: pwsh
         run: |
-          $stage = Join-Path $PWD 'artifacts/GameMic-win-x64'
+          $stage = Join-Path $PWD 'artifacts/Audio2Mic-win-x64'
           New-Item -ItemType Directory -Force -Path (Join-Path $stage 'app'), (Join-Path $stage 'audio') | Out-Null
-          dotnet publish src/GameMic/GameMic.csproj -c Release -r win-x64 --self-contained true --no-restore -o (Join-Path $stage 'app')
+          dotnet publish src/Audio2Mic/Audio2Mic.csproj -c Release -r win-x64 --self-contained true --no-restore -o (Join-Path $stage 'app')
       - uses: actions/upload-artifact@v4
         with:
-          name: GameMic-win-x64
-          path: artifacts/GameMic-win-x64
+          name: Audio2Mic-win-x64
+          path: artifacts/Audio2Mic-win-x64
           if-no-files-found: error

@@ -1,0 +1,24 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Audio2Mic", "src\Audio2Mic\Audio2Mic.csproj", "{B88D98DF-F9C9-47F1-89F0-8F7C4036C7B1}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Audio2Mic.Tests", "tests\Audio2Mic.Tests\Audio2Mic.Tests.csproj", "{D27AE620-FC0E-4E8E-97F0-FB290691A8C9}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{B88D98DF-F9C9-47F1-89F0-8F7C4036C7B1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B88D98DF-F9C9-47F1-89F0-8F7C4036C7B1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B88D98DF-F9C9-47F1-89F0-8F7C4036C7B1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B88D98DF-F9C9-47F1-89F0-8F7C4036C7B1}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D27AE620-FC0E-4E8E-97F0-FB290691A8C9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D27AE620-FC0E-4E8E-97F0-FB290691A8C9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D27AE620-FC0E-4E8E-97F0-FB290691A8C9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D27AE620-FC0E-4E8E-97F0-FB290691A8C9}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

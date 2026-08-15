@@ -1,4 +1,4 @@
-# 游戏麦
+# Audio2Mic
 
 一个面向 Windows 10/11 的简洁声音面板。它把本地音频同时送到你的耳机和 VoiceMeeter Banana，让游戏队友直接收到数字音频，避免扬声器到麦克风的二次录音。
 
@@ -16,7 +16,7 @@
 
 ## 安全边界
 
-游戏麦不会隐藏 Windows 音频设备，不会静默修改默认麦克风，也不会改写 VoiceMeeter 的 A1 硬件输出、增益、静音或其他总线路由。程序只设置以下必要项目：
+Audio2Mic 不会隐藏 Windows 音频设备，不会静默修改默认麦克风，也不会改写 VoiceMeeter 的 A1 硬件输出、增益、静音或其他总线路由。程序只设置以下必要项目：
 
 - `Strip[0].Device.WDM`：用户在向导中选择的物理麦克风。
 - `Strip[0].B1 = 1`：把物理麦克风送到 B1。
@@ -26,10 +26,10 @@
 
 ## 快速开始
 
-1. 从本仓库 Releases 下载 `GameMic-*-win-x64.zip` 并解压到有写入权限的目录。
+1. 从本仓库 Releases 下载 `Audio2Mic-*-win-x64.zip` 并解压到有写入权限的目录。
 2. 从 [VB-Audio 官方网站](https://vb-audio.com/Voicemeeter/banana.htm) 安装 VoiceMeeter Banana，并按官方要求重启 Windows。
 3. 把你拥有使用权的音频放到解压目录的 `audio` 文件夹。
-4. 运行 `app/游戏麦.exe`，在首次向导中选择物理麦克风和你使用的耳机或音箱。
+4. 运行 `app/Audio2Mic.exe`，在首次向导中选择物理麦克风和你使用的耳机或音箱。
 5. 在游戏语音设置中选择 `VoiceMeeter Out B1` 作为输入设备。
 
 未安装 VoiceMeeter 时，`F8` 本地试听和音频管理仍可用，`F5` 会保持禁用。程序不会代替用户下载或安装 VoiceMeeter。
@@ -37,8 +37,8 @@
 便携目录结构：
 
 ```text
-GameMic/
-├─ app/       游戏麦.exe
+Audio2Mic/
+├─ app/       Audio2Mic.exe
 ├─ audio/     用户自行放入音频
 ├─ config/    首次运行后自动创建
 └─ logs/      首次运行后自动创建
@@ -59,9 +59,9 @@ GameMic/
 要求：Windows 10/11 x64、[.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)。
 
 ```powershell
-dotnet restore GameMic.sln
-dotnet test GameMic.sln -c Release --no-restore
-dotnet publish src/GameMic/GameMic.csproj -c Release -r win-x64 --self-contained true -o artifacts/publish/app
+dotnet restore Audio2Mic.sln
+dotnet test Audio2Mic.sln -c Release --no-restore
+dotnet publish src/Audio2Mic/Audio2Mic.csproj -c Release -r win-x64 --self-contained true -o artifacts/publish/app
 ```
 
 发布结果为 .NET 自包含单文件，不要求目标电脑安装 .NET。VoiceMeeter 仍需用户从官方渠道单独安装。
