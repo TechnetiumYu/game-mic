@@ -5,7 +5,7 @@ namespace Audio2Mic.Services;
 internal sealed class AutoStartService
 {
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string ValueName = "Audio2Mic";
+    private const string ValueName = "Audio2Mic.OpenSource";
     private readonly LogService log;
 
     internal AutoStartService(LogService log) => this.log = log;

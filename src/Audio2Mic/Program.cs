@@ -7,8 +7,9 @@ namespace Audio2Mic;
 
 internal static class Program
 {
-    private const string SingleInstanceName = "Local\\Audio2Mic.SingleInstance";
-    private const string ShowWindowEventName = "Local\\Audio2Mic.ShowWindow";
+    // Keep the open-source build isolated from the user's separate D:\\voice build.
+    private const string SingleInstanceName = "Local\\Audio2Mic.OpenSource.SingleInstance";
+    private const string ShowWindowEventName = "Local\\Audio2Mic.OpenSource.ShowWindow";
 
     [STAThread]
     private static void Main(string[] args)
