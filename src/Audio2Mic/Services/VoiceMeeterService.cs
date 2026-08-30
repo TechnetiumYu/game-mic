@@ -32,7 +32,7 @@ internal sealed class VoiceMeeterService : IDisposable
 
     internal bool IsInstalled => GetRemoteDllPath() is not null && GetExecutablePath() is not null;
 
-    internal VoiceMeeterResult Configure(string microphoneDisplayName)
+    internal VoiceMeeterResult Configure()
     {
         lock (gate)
         {
@@ -43,7 +43,7 @@ internal sealed class VoiceMeeterService : IDisposable
                 var executable = GetExecutablePath();
                 var remoteDll = GetRemoteDllPath();
                 if (executable is null || remoteDll is null)
-                    return VoiceMeeterResult.Fail("未安装 VoiceMeeter Banana；F8 仍可使用。");
+                    return VoiceMeeterResult.Fail("未安装 VoiceMeeter Banana；↓ 试听仍可使用。");
 
                 EnsureRunning(executable);
                 LoadApi(remoteDll);
@@ -58,11 +58,11 @@ internal sealed class VoiceMeeterService : IDisposable
                     Thread.Sleep(250);
                 }
                 if (!connected)
-                    return VoiceMeeterResult.Fail("VoiceMeeter 启动超时；F8 仍可使用。");
+                    return VoiceMeeterResult.Fail("VoiceMeeter 启动超时；↓ 试听仍可使用。");
 
                 try
                 {
-                    foreach (var command in VoiceMeeterRouting.Build(microphoneDisplayName))
+                    foreach (var command in VoiceMeeterRouting.Build())
                     {
                         var result = command.FloatValue.HasValue
                             ? setFloat!(command.Name, command.FloatValue.Value)
@@ -71,8 +71,7 @@ internal sealed class VoiceMeeterService : IDisposable
                             throw new InvalidOperationException($"{command.Name} 被 VoiceMeeter 拒绝：{result}");
                     }
 
-                    if (getFloat!("Strip[0].B1", out var microphoneRoute) < 0 || microphoneRoute < 0.5F ||
-                        getFloat!("Strip[3].B1", out var soundboardRoute) < 0 || soundboardRoute < 0.5F)
+                    if (getFloat!("Strip[3].B1", out var soundboardRoute) < 0 || soundboardRoute < 0.5F)
                         throw new InvalidOperationException("B1 路由校验失败。");
                 }
                 finally
@@ -86,7 +85,7 @@ internal sealed class VoiceMeeterService : IDisposable
             catch (Exception exception)
             {
                 log.Write("VOICEMEETER ERROR " + exception);
-                return VoiceMeeterResult.Fail("VoiceMeeter 配置失败；F8 仍可使用。");
+                return VoiceMeeterResult.Fail("VoiceMeeter 配置失败；↓ 试听仍可使用。");
             }
         }
     }
@@ -96,6 +95,46 @@ internal sealed class VoiceMeeterService : IDisposable
         var executable = GetExecutablePath();
         if (executable is not null)
             Process.Start(new ProcessStartInfo(executable) { UseShellExecute = true });
+    }
+
+    internal void Shutdown()
+    {
+        lock (gate)
+        {
+            if (disposed)
+                return;
+            try
+            {
+                var remoteDll = GetRemoteDllPath();
+                if (remoteDll is not null)
+                {
+                    LoadApi(remoteDll);
+                    if (login!() == 0)
+                    {
+                        try { setFloat!("Command.Shutdown", 1F); }
+                        finally { logout!(); }
+                    }
+                }
+
+                Thread.Sleep(750);
+                foreach (var processName in new[] { "voicemeeterpro_x64", "voicemeeterpro" })
+                {
+                    foreach (var process in Process.GetProcessesByName(processName))
+                    {
+                        using (process)
+                        {
+                            if (!process.HasExited && !process.WaitForExit(750))
+                                process.Kill(entireProcessTree: true);
+                        }
+                    }
+                }
+                log.Write("VOICEMEETER SHUTDOWN");
+            }
+            catch (Exception exception)
+            {
+                log.Write("VOICEMEETER SHUTDOWN ERROR " + exception);
+            }
+        }
     }
 
     private static void EnsureRunning(string executable)

@@ -28,17 +28,13 @@ public sealed class CoreTests
     }
 
     [Fact]
-    public void VoiceMeeterRoutingTouchesOnlyRequiredStripsAndB1()
+    public void VoiceMeeterRoutingTouchesOnlyVirtualInputB1()
     {
-        var commands = VoiceMeeterRouting.Build("麦克风 (Generic USB Audio)");
+        var commands = VoiceMeeterRouting.Build();
 
-        Assert.Equal(3, commands.Count);
-        Assert.Contains(commands, item => item.Name == "Strip[0].Device.WDM" && item.StringValue == "Generic USB Audio");
-        Assert.Contains(commands, item => item.Name == "Strip[0].B1" && item.FloatValue == 1F);
+        Assert.Single(commands);
         Assert.Contains(commands, item => item.Name == "Strip[3].B1" && item.FloatValue == 1F);
-        Assert.All(commands, item => Assert.True(
-            item.Name.StartsWith("Strip[0].", StringComparison.Ordinal) ||
-            item.Name.StartsWith("Strip[3].", StringComparison.Ordinal)));
+        Assert.All(commands, item => Assert.StartsWith("Strip[3].", item.Name, StringComparison.Ordinal));
         Assert.DoesNotContain(commands, item => item.Name.Contains(".A1", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(commands, item => item.Name.StartsWith("Bus[", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(commands, item => item.Name.StartsWith("Option.", StringComparison.OrdinalIgnoreCase));

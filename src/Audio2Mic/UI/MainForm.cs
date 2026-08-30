@@ -14,11 +14,17 @@ internal sealed class MainForm : Form
     private readonly VoiceMeeterService voiceMeeter;
     private readonly AudioPlayback playback;
     private readonly MicrophoneMonitor monitor;
+    private readonly MicrophoneRelay microphoneRelay;
     private readonly SelectionAnnouncer announcer;
-    private readonly HotKeyWindow hotKeys;
+    private readonly GlobalArrowKeyMonitor arrowKeys;
+    private readonly AutoStartService autoStart;
+    private readonly EventWaitHandle showWindowEvent;
+    private readonly bool startInTray;
+    private readonly NotifyIcon trayIcon = new();
+    private readonly ContextMenuStrip trayMenu = new();
     private readonly ListView audioList = new() { Dock = DockStyle.Fill, FullRowSelect = true, HideSelection = false, MultiSelect = false, View = View.Details };
-    private readonly Button playButton = CreateActionButton("F5  播放给队友 + 自己", Color.FromArgb(37, 99, 235));
-    private readonly Button previewButton = CreateActionButton("F8  只给自己试听", Color.FromArgb(15, 118, 110));
+    private readonly Button playButton = CreateActionButton("↑  播放给队友 + 自己", Color.FromArgb(37, 99, 235));
+    private readonly Button previewButton = CreateActionButton("↓  只给自己试听", Color.FromArgb(15, 118, 110));
     private readonly Button monitorButton = CreateActionButton("监听麦克风（100%）", Color.FromArgb(107, 114, 128));
     private readonly Label selectedLabel = new() { AutoSize = true, Font = new Font("Microsoft YaHei UI", 12F, FontStyle.Bold), ForeColor = Color.FromArgb(31, 41, 55) };
     private readonly Label deviceLabel = new() { AutoSize = true, ForeColor = Color.DimGray };
@@ -36,19 +42,28 @@ internal sealed class MainForm : Form
     private IReadOnlyList<AudioClip> clips = Array.Empty<AudioClip>();
     private string? voiceMeeterInputId;
     private bool voiceMeeterReady;
+    private bool arrowKeysReady;
     private bool closing;
+    private bool allowExit;
+    private bool shutdownVoiceMeeterOnExit;
+    private Thread? showWindowThread;
 
-    internal MainForm(AppPaths paths, AppConfig config, AudioDeviceService devices, LogService log)
+    internal MainForm(AppPaths paths, AppConfig config, AudioDeviceService devices, LogService log,
+        bool startInTray, EventWaitHandle showWindowEvent)
     {
         this.paths = paths;
         this.config = config;
         this.devices = devices;
         this.log = log;
+        this.startInTray = startInTray;
+        this.showWindowEvent = showWindowEvent;
         voiceMeeter = new VoiceMeeterService(log);
         playback = new AudioPlayback(devices, log);
         monitor = new MicrophoneMonitor(devices, log);
+        microphoneRelay = new MicrophoneRelay(devices, log);
         announcer = new SelectionAnnouncer(devices, () => this.config.LocalOutputDeviceId, log);
-        hotKeys = new HotKeyWindow();
+        arrowKeys = new GlobalArrowKeyMonitor(log);
+        autoStart = new AutoStartService(log);
 
         Text = "Audio2Mic";
         StartPosition = FormStartPosition.CenterScreen;
@@ -56,13 +71,15 @@ internal sealed class MainForm : Form
         ClientSize = new Size(920, 650);
         Font = new Font("Microsoft YaHei UI", 9F);
         BackColor = Color.FromArgb(248, 250, 252);
+        ShowInTaskbar = false;
+        try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
 
         BuildLayout();
+        BuildTrayIcon();
         WireEvents();
         volume.Value = VolumeMath.DbToSlider(config.SoftwareVolumeDb);
         UpdateVolumeLabel();
         LoadAudioList();
-        RegisterHotKeys();
         UpdateDeviceLabel();
     }
 
@@ -114,10 +131,10 @@ internal sealed class MainForm : Form
         navigation.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 34));
         navigation.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 34));
         navigation.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 16));
-        navigation.Controls.Add(CreateActionButton("F6  上一个", Color.FromArgb(75, 85, 99), (_, _) => SelectRelative(-1)), 0, 0);
+        navigation.Controls.Add(CreateActionButton("←  上一个", Color.FromArgb(75, 85, 99), (_, _) => SelectRelative(-1)), 0, 0);
         navigation.Controls.Add(playButton, 1, 0);
         navigation.Controls.Add(previewButton, 2, 0);
-        navigation.Controls.Add(CreateActionButton("F7  下一个", Color.FromArgb(75, 85, 99), (_, _) => SelectRelative(1)), 3, 0);
+        navigation.Controls.Add(CreateActionButton("→  下一个", Color.FromArgb(75, 85, 99), (_, _) => SelectRelative(1)), 3, 0);
         root.Controls.Add(navigation, 0, 3);
 
         var sound = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 4, Padding = new Padding(0, 7, 0, 7) };
@@ -144,9 +161,21 @@ internal sealed class MainForm : Form
 
     private void WireEvents()
     {
-        Shown += async (_, _) => await RefreshVoiceMeeterAsync();
-        FormClosing += (_, _) => closing = true;
+        Shown += async (_, _) =>
+        {
+            StartArrowKeys();
+            StartShowWindowWatcher();
+            if (startInTray)
+                BeginInvoke(HideToTray);
+            await RefreshVoiceMeeterAsync();
+        };
+        FormClosing += OnFormClosing;
         FormClosed += (_, _) => Cleanup();
+        Resize += (_, _) =>
+        {
+            if (WindowState == FormWindowState.Minimized)
+                HideToTray();
+        };
         audioList.SelectedIndexChanged += (_, _) => OnSelectionChanged();
         playButton.Click += (_, _) => TogglePlayback(PlaybackMode.Dual);
         previewButton.Click += (_, _) => TogglePlayback(PlaybackMode.LocalOnly);
@@ -159,7 +188,7 @@ internal sealed class MainForm : Form
         };
         playback.StateChanged += (_, _) => SafeUpdateControls();
         monitor.StateChanged += (_, _) => SafeUpdateControls();
-        hotKeys.Pressed += key =>
+        arrowKeys.Pressed += key =>
         {
             if (closing)
                 return;
@@ -167,39 +196,47 @@ internal sealed class MainForm : Form
         };
     }
 
-    private void RegisterHotKeys()
+    private void StartArrowKeys()
     {
-        var registered = true;
-        registered &= hotKeys.Register(5, Keys.F5);
-        registered &= hotKeys.Register(6, Keys.F6);
-        registered &= hotKeys.Register(7, Keys.F7);
-        registered &= hotKeys.Register(8, Keys.F8);
-        if (!registered)
-            statusLabel.Text = "部分快捷键已被其他程序占用；界面按钮仍可使用。";
+        arrowKeysReady = arrowKeys.Start(out var message);
+        if (!arrowKeysReady)
+            statusLabel.Text = $"方向键全局监听失败：{message}；界面按钮仍可使用。";
     }
 
     private async Task RefreshVoiceMeeterAsync()
     {
         voiceMeeterReady = false;
         voiceMeeterInputId = null;
+        microphoneRelay.Stop();
         UpdateControls();
         if (!voiceMeeter.IsInstalled)
         {
-            statusLabel.Text = "未检测到 VoiceMeeter：F8 试听可用，F5 暂时禁用。";
+            statusLabel.Text = "未检测到 VoiceMeeter：↓ 试听可用，↑ 正式播放暂时禁用。";
             return;
         }
 
         statusLabel.Text = "正在连接 VoiceMeeter…";
-        var microphoneName = config.PhysicalMicrophoneName ?? string.Empty;
-        var result = await Task.Run(() => voiceMeeter.Configure(microphoneName));
+        var result = await Task.Run(() => voiceMeeter.Configure());
         if (closing)
             return;
         var input = devices.FindVoiceMeeterInput();
         voiceMeeterInputId = input?.Id;
-        voiceMeeterReady = result.Success && input is not null;
-        statusLabel.Text = input is null && result.Success
-            ? "未找到 VoiceMeeter Input 播放设备；F5 暂时禁用。"
-            : result.Message;
+        if (result.Success && input is not null && !string.IsNullOrWhiteSpace(config.PhysicalMicrophoneDeviceId))
+        {
+            voiceMeeterInputId = input.Id;
+            voiceMeeterReady = microphoneRelay.Start(
+                config.PhysicalMicrophoneDeviceId, input.Id, out var relayMessage);
+            statusLabel.Text = relayMessage;
+        }
+        else
+        {
+            voiceMeeterReady = false;
+            statusLabel.Text = input is null && result.Success
+                ? "未找到 VoiceMeeter Input 播放设备；↑ 正式播放暂时禁用。"
+                : result.Message;
+        }
+        if (!arrowKeysReady)
+            statusLabel.Text += " 方向键监听未就绪。";
         UpdateControls();
     }
 
@@ -276,7 +313,7 @@ internal sealed class MainForm : Form
             return;
         if (mode == PlaybackMode.Dual && !voiceMeeterReady)
         {
-            statusLabel.Text = "F5 需要 VoiceMeeter；F8 试听仍可使用。";
+            statusLabel.Text = "↑ 正式播放需要 VoiceMeeter 和实体麦克风转发；↓ 试听仍可使用。";
             return;
         }
 
@@ -315,10 +352,10 @@ internal sealed class MainForm : Form
     {
         switch (key)
         {
-            case Keys.F5: TogglePlayback(PlaybackMode.Dual); break;
-            case Keys.F6: SelectRelative(-1); break;
-            case Keys.F7: SelectRelative(1); break;
-            case Keys.F8: TogglePlayback(PlaybackMode.LocalOnly); break;
+            case Keys.Up: TogglePlayback(PlaybackMode.Dual); break;
+            case Keys.Left: SelectRelative(-1); break;
+            case Keys.Right: SelectRelative(1); break;
+            case Keys.Down: TogglePlayback(PlaybackMode.LocalOnly); break;
         }
     }
 
@@ -367,19 +404,119 @@ internal sealed class MainForm : Form
         var hasClip = SelectedClip() is not null;
         playButton.Enabled = hasClip && voiceMeeterReady;
         previewButton.Enabled = hasClip;
-        playButton.Text = playback.Mode == PlaybackMode.Dual ? "F5  停止播放" : "F5  播放给队友 + 自己";
-        previewButton.Text = playback.Mode == PlaybackMode.LocalOnly ? "F8  停止试听" : "F8  只给自己试听";
+        playButton.Text = playback.Mode == PlaybackMode.Dual ? "↑  停止播放" : "↑  播放给队友 + 自己";
+        previewButton.Text = playback.Mode == PlaybackMode.LocalOnly ? "↓  停止试听" : "↓  只给自己试听";
         monitorButton.Text = monitor.IsRunning ? "关闭麦克风监听" : "监听麦克风（100%）";
     }
 
     private void Cleanup()
     {
+        closing = true;
+        showWindowEvent.Set();
+        if (showWindowThread is not null && showWindowThread != Thread.CurrentThread)
+            showWindowThread.Join(1000);
         config.Save(paths.ConfigPath, log);
-        hotKeys.Dispose();
+        trayIcon.Visible = false;
+        arrowKeys.Dispose();
         announcer.Dispose();
         monitor.Dispose();
         playback.Dispose();
+        microphoneRelay.Dispose();
+        if (shutdownVoiceMeeterOnExit)
+            voiceMeeter.Shutdown();
         voiceMeeter.Dispose();
+        trayIcon.Dispose();
+        trayMenu.Dispose();
+    }
+
+    private void BuildTrayIcon()
+    {
+        trayMenu.Items.Add("打开 Audio2Mic", null, (_, _) => ShowFromTray());
+        var autoStartItem = new ToolStripMenuItem("开机自动启动（托盘）")
+        {
+            CheckOnClick = true,
+            Checked = autoStart.IsEnabled
+        };
+        var updatingAutoStart = false;
+        autoStartItem.CheckedChanged += (_, _) =>
+        {
+            if (updatingAutoStart)
+                return;
+            try
+            {
+                autoStart.SetEnabled(autoStartItem.Checked);
+            }
+            catch (Exception exception)
+            {
+                log.Write("AUTOSTART CHANGE ERROR " + exception);
+                updatingAutoStart = true;
+                try { autoStartItem.Checked = autoStart.IsEnabled; }
+                finally { updatingAutoStart = false; }
+                MessageBox.Show("无法修改开机启动设置。", "Audio2Mic",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        };
+        trayMenu.Items.Add(autoStartItem);
+        trayMenu.Items.Add(new ToolStripSeparator());
+        trayMenu.Items.Add("退出（同时关闭 VoiceMeeter）", null, (_, _) =>
+        {
+            shutdownVoiceMeeterOnExit = true;
+            allowExit = true;
+            Close();
+        });
+        trayIcon.ContextMenuStrip = trayMenu;
+        trayIcon.Icon = Icon ?? SystemIcons.Application;
+        trayIcon.Text = "Audio2Mic";
+        trayIcon.Visible = true;
+        trayIcon.DoubleClick += (_, _) => ShowFromTray();
+    }
+
+    private void HideToTray()
+    {
+        Hide();
+        WindowState = FormWindowState.Normal;
+    }
+
+    private void ShowFromTray()
+    {
+        if (closing)
+            return;
+        Show();
+        WindowState = FormWindowState.Normal;
+        Activate();
+        BringToFront();
+    }
+
+    private void StartShowWindowWatcher()
+    {
+        if (showWindowThread is not null)
+            return;
+        showWindowThread = new Thread(() =>
+        {
+            while (!closing)
+            {
+                if (!showWindowEvent.WaitOne(500) || closing)
+                    continue;
+                try { BeginInvoke(ShowFromTray); }
+                catch (InvalidOperationException) { return; }
+            }
+        })
+        {
+            IsBackground = true,
+            Name = "Audio2Mic.ShowWindow"
+        };
+        showWindowThread.Start();
+    }
+
+    private void OnFormClosing(object? sender, FormClosingEventArgs eventArgs)
+    {
+        if (!allowExit && eventArgs.CloseReason == CloseReason.UserClosing)
+        {
+            eventArgs.Cancel = true;
+            HideToTray();
+            return;
+        }
+        closing = true;
     }
 
     private static Button CreateActionButton(string text, Color color, EventHandler? click = null)

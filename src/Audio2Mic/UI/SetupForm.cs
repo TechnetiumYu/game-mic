@@ -114,7 +114,7 @@ internal sealed class SetupForm : Form
         defaultB1.Enabled = b1 is not null;
         defaultB1.Checked = false;
         status.Text = b1 is null
-            ? "未检测到 VoiceMeeter：F8 试听可用，F5 将暂时禁用。"
+            ? "未检测到 VoiceMeeter：↓ 试听可用，↑ 正式播放将暂时禁用。"
             : "已检测到 VoiceMeeter。默认麦克风不会被自动修改。";
     }
 
